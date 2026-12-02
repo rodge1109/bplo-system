@@ -43,6 +43,7 @@ import {
 import { supabase } from '../../supabaseClient';
 import { TENANTS } from '../../constants/tenants';
 import BusinessPermitViewModal from './BusinessPermitViewModal';
+import AiKnowledgeBaseModal from './AiKnowledgeBaseModal';
 import { getArtaRequirements } from '../documents/ArtaDocumentUpload';
 import { uploadToCloudinary } from '../../services/cloudinaryService';
 import { extractAssessmentFromPdf } from '../../services/pdfAssessmentExtractor';
@@ -102,6 +103,9 @@ export default function AdminEvaluationDashboard({
 
   // Released Permit View Modal
   const [releasedPermit, setReleasedPermit] = useState(null);
+
+  // AI Knowledge Base Uploader Modal
+  const [showKnowledgeBaseModal, setShowKnowledgeBaseModal] = useState(false);
 
   // Fetch applications from Supabase + localStorage cache
   const fetchApplications = async () => {
@@ -1069,7 +1073,17 @@ INSTRUCTIONS FOR APPLICANT:
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowKnowledgeBaseModal(true)}
+            className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/30 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+            title="Upload Local Revenue Code, Citizen's Charter & Fee Schedules to Gemini AI File Search"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+            <span>AI Knowledge Base</span>
+          </button>
+
           <button
             type="button"
             onClick={fetchApplications}
@@ -2578,6 +2592,14 @@ INSTRUCTIONS FOR APPLICANT:
           activeTenant={activeTenant}
         />
       )}
+
+      {/* AI Knowledge Base Uploader Modal (Gemini File Search) */}
+      <AiKnowledgeBaseModal
+        isOpen={showKnowledgeBaseModal}
+        onClose={() => setShowKnowledgeBaseModal(false)}
+        activeTenant={activeTenant}
+        currentUser={currentUser}
+      />
 
     </div>
   );

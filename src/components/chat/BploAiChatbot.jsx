@@ -154,7 +154,7 @@ export default function BploAiChatbot({ activeTenant, screenContext = '' }) {
     {
       id: 'welcome',
       role: 'assistant',
-      text: `Maayong adlaw! 👋 I'm the **${activeTenant?.name || 'City of Bogo'} BPLO AI Assistant**.\n\nAsk me anything in **English, Cebuano, or Tagalog** about New or Renewal requirements, rented premises, the ₱200 QR fee, or tracking your Tax Order of Payment.`
+      text: `Maayong adlaw! 👋 I'm the **${activeTenant?.name || 'City of Bogo'} BPLO AI Assistant**.\n\nAsk me in **English, Cebuano, or Tagalog** about New or Renewal requirements, rented premises, the ₱200 QR fee, or **paste your Reference Number** (e.g., \`BOGO-XXXX-XXXX\`) to check your live application status!`
     }
   ]);
 
@@ -201,6 +201,7 @@ export default function BploAiChatbot({ activeTenant, screenContext = '' }) {
         body: {
           message: trimmed,
           previousInteractionId: interactionId || undefined,
+          tenantCode: activeTenant?.code || 'BOGO',
           screenContext: `${activeTenant?.name || 'City of Bogo'} BPLO Portal — ${screenContext || 'General'}`
         }
       });
@@ -227,7 +228,10 @@ export default function BploAiChatbot({ activeTenant, screenContext = '' }) {
           {
             id: 'a-' + Date.now(),
             role: 'assistant',
-            text: data.reply
+            text: data.reply,
+            lookedUpRef: data.lookedUpRef || null,
+            foundRecord: Boolean(data.foundRecord),
+            citations: Array.isArray(data.citations) ? data.citations : []
           }
         ]);
       }
@@ -327,7 +331,34 @@ export default function BploAiChatbot({ activeTenant, screenContext = '' }) {
                     {isUser ? (
                       <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>
                     ) : (
-                      renderMessageContent(msg.text)
+                      <>
+                        {msg.lookedUpRef && (
+                          <div className="mb-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <ShieldCheck className="w-3 h-3 text-[#159847]" />
+                            <span>
+                              {msg.foundRecord
+                                ? `Verified Live Record • ${msg.lookedUpRef}`
+                                : `Live DB Check • ${msg.lookedUpRef}`}
+                            </span>
+                          </div>
+                        )}
+                        {renderMessageContent(msg.text)}
+                        {Array.isArray(msg.citations) && msg.citations.length > 0 && (
+                          <div className="mt-2 pt-1.5 border-t border-slate-100 flex flex-wrap items-center gap-1">
+                            <span className="text-[9px] font-bold uppercase tracking-wide text-slate-400">
+                              Official Sources:
+                            </span>
+                            {msg.citations.map((src, cIdx) => (
+                              <span
+                                key={cIdx}
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200"
+                              >
+                                {src}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -396,7 +427,7 @@ export default function BploAiChatbot({ activeTenant, screenContext = '' }) {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about permits, requirements, fees..."
+              placeholder="Ask a question or enter Ref No. (BOGO-...)"
               disabled={isSending}
               className="flex-1 px-3.5 py-2.5 rounded-full bg-[#F2F5F0] border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#159847] focus:bg-white transition-all"
             />
@@ -413,7 +444,7 @@ export default function BploAiChatbot({ activeTenant, screenContext = '' }) {
           {/* Footer Disclaimer */}
           <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-100 text-center text-[10px] text-slate-400 flex items-center justify-center gap-1 shrink-0">
             <ShieldCheck className="w-3 h-3 text-[#159847]" />
-            <span>Powered by Google Gemini • City of Bogo BPLO Guide</span>
+            <span>AI guide &amp; live BPLO status • Final fees issued by BPLO Staff</span>
           </div>
         </div>
       )}
