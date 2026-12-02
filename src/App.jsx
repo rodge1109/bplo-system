@@ -9,6 +9,7 @@ import AcknowledgementReceiptModal from './components/documents/AcknowledgementR
 import ApplicationTracker from './components/documents/ApplicationTracker';
 import AdminEvaluationDashboard from './components/admin/AdminEvaluationDashboard';
 import PlatformFeeGate from './components/payment/PlatformFeeGate';
+import BploAiChatbot from './components/chat/BploAiChatbot';
 
 // Cart Context
 const CartContext = createContext();
@@ -398,6 +399,12 @@ export default function RestaurantApp() {
             activeTenant={activeTenant}
           />
         )}
+
+        {/* Floating BPLO Gemini AI Assistant */}
+        <BploAiChatbot
+          activeTenant={activeTenant}
+          screenContext={trackerOpen ? 'Application Status Tracker' : 'Login & Welcome Screen'}
+        />
       </div>
     );
   }
@@ -490,6 +497,20 @@ export default function RestaurantApp() {
             activeTenant={activeTenant}
           />
         )}
+
+        {/* Floating BPLO Gemini AI Assistant */}
+        <BploAiChatbot
+          activeTenant={activeTenant}
+          screenContext={
+            trackerOpen
+              ? 'Application Status Tracker'
+              : viewMode === 'admin'
+                ? 'Admin Evaluation Dashboard'
+                : !platformFeePayment && !editingApplication
+                  ? '₱200 Platform Fee QR Payment Screen'
+                  : 'Unified Business Permit Application Form'
+          }
+        />
       </div>
     </CartContext.Provider>
   );
