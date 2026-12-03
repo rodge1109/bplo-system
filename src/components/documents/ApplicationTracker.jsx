@@ -21,7 +21,8 @@ import {
   Check,
   FileCheck2,
   Trash2,
-  Edit3
+  Edit3,
+  Link2
 } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
 import { TENANTS } from '../../constants/tenants';
@@ -51,6 +52,39 @@ export default function ApplicationTracker({
   const [showUploadDrawer, setShowUploadDrawer] = useState(false);
   const [replacingDoc, setReplacingDoc] = useState(null);
   const [showAssessmentPdfViewer, setShowAssessmentPdfViewer] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const syncTrackerUrl = (refNo) => {
+    try {
+      const cleanRef = (refNo || '').trim();
+      const targetPath = cleanRef ? `/track/${encodeURIComponent(cleanRef)}` : '/track';
+      if (window.location.pathname !== targetPath || window.location.search || window.location.hash) {
+        window.history.replaceState({ trackerOpen: true, ref: cleanRef }, '', targetPath);
+      }
+    } catch (e) {}
+  };
+
+  const handleCopyDirectLink = async (refNo) => {
+    const cleanRef = (refNo || '').trim();
+    if (!cleanRef) return;
+    const directUrl = `${window.location.origin}/track/${encodeURIComponent(cleanRef)}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(directUrl);
+      } else {
+        const tempInput = document.createElement('input');
+        tempInput.value = directUrl;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+      }
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch (e) {
+      console.warn('Could not copy direct link:', e);
+    }
+  };
 
   // Load recent applications from localStorage
   useEffect(() => {
@@ -167,6 +201,8 @@ export default function ApplicationTracker({
         }
 
         setShowAssessmentPdfViewer(false);
+        setCopiedLink(false);
+        syncTrackerUrl(data.reference_no);
         setApplicationData({
           ...data,
           referenceNo: data.reference_no,
@@ -213,6 +249,8 @@ export default function ApplicationTracker({
             }
           } catch(e) {}
           setShowAssessmentPdfViewer(false);
+          setCopiedLink(false);
+          syncTrackerUrl(local.referenceNo);
           setApplicationData({
             ...local,
             documents: localDocs,
@@ -486,14 +524,38 @@ export default function ApplicationTracker({
             <div className="space-y-5 animate-fadeIn">
               
               {/* Header Badge */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
                 <div>
                   <span className="text-[10px] font-semibold text-emerald-800 uppercase tracking-wider block">
                     Reference Number
                   </span>
-                  <span className="text-base font-bold font-mono text-emerald-950">
-                    {applicationData.referenceNo}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                    <span className="text-base font-bold font-mono text-emerald-950">
+                      {applicationData.referenceNo}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyDirectLink(applicationData.referenceNo)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
+                        copiedLink
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-100/70'
+                      }`}
+                      title="Copy direct tracking URL for this application"
+                    >
+                      {copiedLink ? (
+                        <>
+                          <Check className="w-3 h-3" />
+                          Link Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Link2 className="w-3 h-3" />
+                          Copy Tracking Link
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
                 <div className="text-left sm:text-right">
                   <span className="text-[10px] text-gray-500 uppercase font-semibold block">Current Status</span>

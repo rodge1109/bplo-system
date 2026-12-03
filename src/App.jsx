@@ -69,11 +69,80 @@ export default function RestaurantApp() {
     }
   });
 
-  // Application Tracker and e-AR Receipt state
-  const [trackerOpen, setTrackerOpen] = useState(false);
-  const [trackerInitialRef, setTrackerInitialRef] = useState('');
+  // Parse direct tracker URL: /track, /track/<REF>, /?track=1, /?ref=<REF>, or #/track/<REF>
+  const parseTrackerFromUrl = () => {
+    try {
+      const path = (window.location.pathname || '').replace(/\/+$/, '');
+      const params = new URLSearchParams(window.location.search);
+      const hash = (window.location.hash || '').replace(/^#\/?/, '').replace(/\/+$/, '');
+
+      // Check pathname: /track or /track/BOGO-... or /tracker/...
+      const pathMatch = path.match(/^\/(?:track|tracker)(?:\/(.+))?$/i);
+      if (pathMatch) {
+        const refFromPath = pathMatch[1] ? decodeURIComponent(pathMatch[1]).trim() : '';
+        const refFromQuery = (params.get('ref') || params.get('reference') || '').trim();
+        return { open: true, ref: refFromPath || refFromQuery };
+      }
+
+      // Check hash: #/track or #/track/BOGO-...
+      const hashMatch = hash.match(/^(?:track|tracker)(?:\/(.+))?$/i);
+      if (hashMatch) {
+        const refFromHash = hashMatch[1] ? decodeURIComponent(hashMatch[1]).trim() : '';
+        const refFromQuery = (params.get('ref') || params.get('reference') || '').trim();
+        return { open: true, ref: refFromHash || refFromQuery };
+      }
+
+      // Check query params: ?track=1 or ?ref=BOGO-...
+      const trackParam = params.get('track');
+      const refParam = (params.get('ref') || params.get('reference') || '').trim();
+      if (trackParam === '1' || trackParam === 'true' || refParam) {
+        return { open: true, ref: refParam };
+      }
+    } catch (e) {
+      console.warn('URL parse notice:', e);
+    }
+    return { open: false, ref: '' };
+  };
+
+  // Application Tracker and e-AR Receipt state (initialized directly from URL if visiting /track)
+  const initialTrackerState = parseTrackerFromUrl();
+  const [trackerOpen, setTrackerOpen] = useState(initialTrackerState.open);
+  const [trackerInitialRef, setTrackerInitialRef] = useState(initialTrackerState.ref);
   const [activeReceiptData, setActiveReceiptData] = useState(null);
   const [editingApplication, setEditingApplication] = useState(null);
+
+  const openTrackerView = (ref = '') => {
+    const cleanRef = (ref || '').trim();
+    setTrackerInitialRef(cleanRef);
+    setTrackerOpen(true);
+    try {
+      const targetUrl = cleanRef ? `/track/${encodeURIComponent(cleanRef)}` : '/track';
+      if (window.location.pathname !== targetUrl) {
+        window.history.pushState({ trackerOpen: true, ref: cleanRef }, '', targetUrl);
+      }
+    } catch (e) {}
+  };
+
+  const closeTrackerView = () => {
+    setTrackerOpen(false);
+    setTrackerInitialRef('');
+    try {
+      if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
+        window.history.pushState({ trackerOpen: false }, '', '/');
+      }
+    } catch (e) {}
+  };
+
+  // Sync browser Back/Forward navigation with tracker view
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = parseTrackerFromUrl();
+      setTrackerOpen(next.open);
+      setTrackerInitialRef(next.ref);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // ₱200.00 Platform Fee Payment Gate state (per new application session)
   const [platformFeePayment, setPlatformFeePayment] = useState(() => {
@@ -87,7 +156,7 @@ export default function RestaurantApp() {
 
   const handleEditApplication = (appData) => {
     setEditingApplication(appData);
-    setTrackerOpen(false);
+    closeTrackerView();
     setActiveReceiptData(null);
     setViewMode('applicant');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -339,7 +408,7 @@ export default function RestaurantApp() {
           onTenantChange={setSelectedTenantCode}
           currentUser={currentUser}
           onLogout={handleLogout}
-          onOpenTracker={() => setTrackerOpen(prev => !prev)}
+          onOpenTracker={() => (trackerOpen ? closeTrackerView() : openTrackerView())}
           isTrackerActive={trackerOpen}
           onQuickStaffLogin={() => {
             const adminUser = {
@@ -351,6 +420,7 @@ export default function RestaurantApp() {
             };
             setCurrentUser(adminUser);
             setViewMode('admin');
+            closeTrackerView();
             try {
               localStorage.setItem('bplo_currentUser', JSON.stringify(adminUser));
             } catch (e) {
@@ -362,10 +432,7 @@ export default function RestaurantApp() {
           {trackerOpen ? (
             <ApplicationTracker
               initialReferenceNo={trackerInitialRef}
-              onClose={() => {
-                setTrackerOpen(false);
-                setTrackerInitialRef('');
-              }}
+              onClose={closeTrackerView}
               onViewReceipt={(data) => setActiveReceiptData(data)}
               onEditApplication={handleEditApplication}
               activeTenant={activeTenant}
@@ -391,10 +458,7 @@ export default function RestaurantApp() {
           <AcknowledgementReceiptModal
             receiptData={activeReceiptData}
             onClose={() => setActiveReceiptData(null)}
-            onOpenTracker={(ref) => {
-              setTrackerInitialRef(ref);
-              setTrackerOpen(true);
-            }}
+            onOpenTracker={(ref) => openTrackerView(ref)}
             onEditApplication={handleEditApplication}
             activeTenant={activeTenant}
           />
@@ -418,11 +482,11 @@ export default function RestaurantApp() {
           onTenantChange={setSelectedTenantCode}
           currentUser={currentUser}
           onLogout={handleLogout}
-          onOpenTracker={() => setTrackerOpen(prev => !prev)}
+          onOpenTracker={() => (trackerOpen ? closeTrackerView() : openTrackerView())}
           isTrackerActive={trackerOpen}
           viewMode={viewMode}
           onToggleViewMode={() => {
-            setTrackerOpen(false);
+            closeTrackerView();
             setViewMode(v => v === 'admin' ? 'applicant' : 'admin');
           }}
         />
@@ -430,10 +494,7 @@ export default function RestaurantApp() {
           {trackerOpen ? (
             <ApplicationTracker
               initialReferenceNo={trackerInitialRef}
-              onClose={() => {
-                setTrackerOpen(false);
-                setTrackerInitialRef('');
-              }}
+              onClose={closeTrackerView}
               onViewReceipt={(data) => setActiveReceiptData(data)}
               onEditApplication={handleEditApplication}
               activeTenant={activeTenant}
@@ -458,7 +519,7 @@ export default function RestaurantApp() {
                 }
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              onOpenTracker={() => setTrackerOpen(true)}
+              onOpenTracker={() => openTrackerView()}
               onLogout={handleLogout}
             />
           ) : (
@@ -489,10 +550,7 @@ export default function RestaurantApp() {
           <AcknowledgementReceiptModal
             receiptData={activeReceiptData}
             onClose={() => setActiveReceiptData(null)}
-            onOpenTracker={(ref) => {
-              setTrackerInitialRef(ref);
-              setTrackerOpen(true);
-            }}
+            onOpenTracker={(ref) => openTrackerView(ref)}
             onEditApplication={handleEditApplication}
             activeTenant={activeTenant}
           />
