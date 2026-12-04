@@ -1243,8 +1243,14 @@ INSTRUCTIONS FOR APPLICANT:
                         </span>
                       </td>
                       <td className="p-3.5">
-                        <span className="font-medium text-gray-600">
-                          {app.applicationType}
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          /closure|retire/i.test(String(app.applicationType || ''))
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : String(app.applicationType || '').toLowerCase() === 'renewal'
+                              ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        }`}>
+                          {/closure|retire/i.test(String(app.applicationType || '')) ? 'Business Closure' : app.applicationType}
                         </span>
                       </td>
                       <td className="p-3.5">

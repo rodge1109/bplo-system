@@ -27,6 +27,76 @@ import {
 import { supabase } from '../../supabaseClient';
 import { TENANTS } from '../../constants/tenants';
 import { uploadToCloudinary } from '../../services/cloudinaryService';
+import { getArtaRequirements } from './ArtaDocumentUpload';
+
+const REQUIREMENT_MATCH_KEYWORDS = {
+  business_registration: ['dti', 'sec ', 'sec registration', 'sec certificate', 'cda', 'business registration', 'certificate of registration'],
+  franchise_agreement: ['franchise'],
+  zoning_clearance: ['zoning'],
+  locational_clearance: ['locational'],
+  occupancy_permit: ['occupancy'],
+  cenro_clearance: ['cenro'],
+  rpt_clearance: ['real property tax', 'rpt'],
+  cedula: ['cedula', 'residence certificate', 'community tax', 'ctc'],
+  barangay_clearance: ['barangay'],
+  lease_contract: ['lease'],
+  lessor_permit: ['lessor'],
+  stall_clearance: ['stall'],
+  sanitary_permit: ['sanitary'],
+  bplo_inspection: ['inspection report', 'bplo inspection'],
+  fsic: ['fire safety', 'fsic'],
+  gross_sales_basis: ['income statement', 'bir 1701', 'bir 2551', 'bir 2550', 'gross sales', 'remittance'],
+  rep_authorization: ['authorization', "secretary's certificate", 'secretarys certificate'],
+  rep_valid_ids: ['valid id', 'valid government id', 'representative id'],
+  renewal_others: ['amlc', 'vet certificate', 'mnrc', 'ptr', 'others:'],
+  closure_letter_request: ['letter request', 'closure letter', 'maria cielo'],
+  closure_cancellation_cert: ['cancellation', 'other lgu'],
+  closure_income_statement: ['income statement', '1701q', 'monthly remittance', 'bir '],
+  closure_board_res_franchise: ['board resolution', 'franchise termination'],
+  closure_permit_plate: ['license plate', "original mayor's", 'mayor’s business permit', 'business permit & license'],
+  closure_inspection_report: ['inspection report', 'bplo inspection']
+};
+
+function getRequiredChecklistForApp(appData) {
+  if (!appData) return [];
+  const rawType = String(appData.applicationType || appData.application_type || 'New');
+  const isClosure = /closure|retire/i.test(rawType);
+  const isRenewal = /renewal/i.test(rawType);
+
+  return getArtaRequirements({
+    applicationType: isClosure ? 'Closure' : isRenewal ? 'Renewal' : 'New',
+    typeOfOrganization: appData.type_of_organization || appData.typeOfOrganization || 'Single',
+    isRented: Boolean(appData.is_rented || appData.isRented || appData.lessor_name),
+    isMarketStall: Boolean(appData.is_market_stall || appData.isMarketStall || appData.is_public_market),
+    isFranchisee: Boolean(appData.is_franchisee || appData.isFranchisee),
+    isRepresentative: Boolean(appData.is_representative || appData.isRepresentative || appData.is_authorized_rep),
+    specialBusinessTypes: Array.isArray(appData.special_business_types)
+      ? appData.special_business_types
+      : Array.isArray(appData.specialBusinessTypes)
+        ? appData.specialBusinessTypes
+        : []
+  });
+}
+
+function isRequirementSubmitted(req, docsList = []) {
+  const reqId = (req.id || '').toLowerCase();
+  const reqTitle = (req.title || '').toLowerCase().trim();
+  const keywords = REQUIREMENT_MATCH_KEYWORDS[reqId] || [];
+
+  return docsList.some((doc) => {
+    const docId = (doc.docId || doc.id || '').toLowerCase();
+    const docTitle = (doc.title || '').toLowerCase().trim();
+
+    if (docId && reqId && docId === reqId) return true;
+    if (docTitle && reqTitle && (docTitle === reqTitle || docTitle.includes(reqTitle) || reqTitle.includes(docTitle))) {
+      return true;
+    }
+    if (docTitle && keywords.some((kw) => docTitle.includes(kw))) {
+      return true;
+    }
+    return false;
+  });
+}
 
 export default function ApplicationTracker({
   initialReferenceNo = '',
@@ -45,6 +115,7 @@ export default function ApplicationTracker({
   
   // Additional Document Upload State
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadingReqId, setUploadingReqId] = useState(null);
   const [uploadError, setUploadError] = useState('');
   const [uploadSuccess, setUploadSuccess] = useState('');
   const [selectedDocTitle, setSelectedDocTitle] = useState('Contract of Lease');
@@ -270,8 +341,8 @@ export default function ApplicationTracker({
     }
   };
 
-  // Upload additional / corrected document
-  const handleUploadAdditionalDoc = async (file) => {
+  // Upload additional / corrected / missing required document
+  const handleUploadAdditionalDoc = async (file, overrideDoc = null) => {
     if (!file || !applicationData?.referenceNo) return;
 
     if (file.size > 10 * 1024 * 1024) {
@@ -280,10 +351,17 @@ export default function ApplicationTracker({
     }
 
     setIsUploading(true);
+    if (overrideDoc?.docId) {
+      setUploadingReqId(overrideDoc.docId);
+    }
     setUploadError('');
     setUploadSuccess('');
 
-    const docTitle = selectedDocTitle === 'Other' ? (customDocTitle.trim() || 'Additional Requirement') : selectedDocTitle;
+    const docTitle = overrideDoc?.title
+      ? overrideDoc.title
+      : selectedDocTitle === 'Other'
+        ? (customDocTitle.trim() || 'Additional Requirement')
+        : selectedDocTitle;
 
     try {
       const result = await uploadToCloudinary(file, {
@@ -292,7 +370,7 @@ export default function ApplicationTracker({
       });
 
       const newDoc = {
-        docId: (replacingDoc?.docId || ('supp_' + Date.now())),
+        docId: (overrideDoc?.docId || replacingDoc?.docId || ('supp_' + Date.now())),
         title: docTitle,
         fileName: result.original_filename || file.name,
         fileSize: result.bytes || file.size,
@@ -387,6 +465,7 @@ export default function ApplicationTracker({
       setUploadError(err.message || 'Upload failed. Please check network and try again.');
     } finally {
       setIsUploading(false);
+      setUploadingReqId(null);
     }
   };
 
@@ -794,8 +873,14 @@ export default function ApplicationTracker({
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Application Type</span>
-                    <span className="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full text-[11px] mt-0.5 border border-emerald-300">
-                      {applicationData.applicationType || '1.1 New Application'}
+                    <span className={`inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full text-[11px] mt-0.5 border ${
+                      /closure|retire/i.test(String(applicationData.applicationType || ''))
+                        ? 'text-rose-800 bg-rose-100 border-rose-300'
+                        : 'text-emerald-800 bg-emerald-100 border-emerald-300'
+                    }`}>
+                      {/closure|retire/i.test(String(applicationData.applicationType || ''))
+                        ? 'Business Closure'
+                        : (applicationData.applicationType || '1.1 New Application')}
                     </span>
                   </div>
                 </div>
@@ -807,6 +892,11 @@ export default function ApplicationTracker({
                     const acceptedCount = docsList.filter(d => d.status === 'accepted' || (d.isVerified && d.status !== 'rejected')).length;
                     const rejectedCount = docsList.filter(d => d.status === 'rejected').length;
                     const pendingCount = docsList.filter(d => d.status !== 'accepted' && d.status !== 'rejected' && !d.isVerified).length;
+
+                    const requiredChecklist = getRequiredChecklistForApp(applicationData);
+                    const missingDocs = requiredChecklist.filter(req => !isRequirementSubmitted(req, docsList));
+                    const missingMandatoryCount = missingDocs.filter(req => req.isMandatory !== false && !req.isToFollow).length;
+                    const missingOptionalCount = missingDocs.length - missingMandatoryCount;
 
                     return (
                       <>
@@ -827,6 +917,20 @@ export default function ApplicationTracker({
                             {pendingCount > 0 && (
                               <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
                                 {pendingCount} Under Review
+                              </span>
+                            )}
+                            {missingMandatoryCount > 0 ? (
+                              <span className="text-[10px] font-bold text-orange-800 bg-orange-100 px-2 py-0.5 rounded-full border border-orange-200">
+                                {missingMandatoryCount} Not Uploaded
+                              </span>
+                            ) : requiredChecklist.length > 0 ? (
+                              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                All Required Uploaded
+                              </span>
+                            ) : null}
+                            {missingOptionalCount > 0 && (
+                              <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                                {missingOptionalCount} To Follow
                               </span>
                             )}
                           </div>
@@ -924,6 +1028,14 @@ export default function ApplicationTracker({
                                   <option value="Occupancy Permit">Occupancy Permit (Item 5)</option>
                                   <option value="CENRO Business Clearance">CENRO Business Clearance (Item 6)</option>
                                   <option value="Sanitary Permit">Sanitary Permit (Item 13)</option>
+                                  <option value="Inspection Report from BPLO">Inspection Report from BPLO (Item 14)</option>
+                                  <option value="Fire Safety Inspection Certificate (FSIC)">Fire Safety Inspection Certificate / FSIC (BFP)</option>
+                                  <option value="Last year's Income Statement / BIR Remittances">Last year&apos;s Income Statement / BIR Remittances (Renewal)</option>
+                                  <option value="Letter Request for Business Closure (Addressed to City Mayor / BPLO Head)">Letter Request for Business Closure (Closure Item 1)</option>
+                                  <option value="Certificate of Cancellation of Business Name Registration / Copy of Other LGU's Current Business Permit">Certificate of Cancellation / Other LGU Permit (Closure Item 2)</option>
+                                  <option value="Notarized Income Statement for the Current Year / BIR 1701Q / BIR Monthly Remittances">Current Year Income Statement / BIR 1701Q (Closure Item 3)</option>
+                                  <option value="Board Resolution for Closure of Business / Franchise Termination">Board Resolution for Closure / Franchise Termination (Closure Item 4)</option>
+                                  <option value="Original Mayor's Business Permit & License Plate">Original Mayor&apos;s Business Permit &amp; License Plate (Closure Item 5)</option>
                                   <option value="Stall Clearance">Public Market Stall Clearance (Item 12)</option>
                                   <option value="Representative Authorization & IDs">Representative Authorization & IDs</option>
                                   <option value="Other">Other / Specific Clearance</option>
@@ -1104,7 +1216,121 @@ export default function ApplicationTracker({
                             })}
                           </div>
                         ) : (
-                          <p className="text-[11px] text-gray-400 italic mt-2">No documents attached yet. Click &apos;Upload / Update Document&apos; above to submit your requirements.</p>
+                          <p className="text-[11px] text-gray-400 italic mt-2">No documents attached yet. Use the missing requirements checklist below or click &apos;Upload / Update Document&apos; above to submit your requirements.</p>
+                        )}
+
+                        {/* Missing / Not Yet Uploaded Required Documents Section */}
+                        {missingDocs.length > 0 && (
+                          <div className="mt-5 pt-4 border-t border-slate-200/90">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-2.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <AlertCircle className="w-4 h-4 text-orange-600 shrink-0" />
+                                <span className="font-bold text-slate-800 text-xs">
+                                  Missing / Not Yet Uploaded Documents ({missingDocs.length})
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-slate-500">
+                                Click <strong>Upload File</strong> on any missing item below to submit it directly.
+                              </span>
+                            </div>
+
+                            <div className="space-y-2">
+                              {missingDocs.map((req) => {
+                                const isOptionalOrToFollow = req.isMandatory === false || Boolean(req.isToFollow);
+                                const isThisUploading = isUploading && uploadingReqId === req.id;
+
+                                return (
+                                  <div
+                                    key={req.id}
+                                    className={`p-3 rounded-xl border border-dashed transition-all ${
+                                      isOptionalOrToFollow
+                                        ? 'border-slate-300 bg-slate-50/70'
+                                        : 'border-orange-300 bg-orange-50/35'
+                                    }`}
+                                  >
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                      <div className="flex items-start gap-2.5 min-w-0">
+                                        <div
+                                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                            isOptionalOrToFollow
+                                              ? 'bg-slate-200/80 text-slate-500'
+                                              : 'bg-orange-100 text-orange-700'
+                                          }`}
+                                        >
+                                          <FileText className="w-4 h-4" />
+                                        </div>
+                                        <div className="min-w-0">
+                                          <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="font-bold text-slate-800 text-xs">
+                                              {req.title}
+                                            </span>
+                                            {req.issuingOfficeShort && (
+                                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">
+                                                {req.issuingOfficeShort}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <span className="text-[11px] text-slate-500 block mt-0.5">
+                                            {req.subtitle || req.copyType || 'Required documentary clearance'}
+                                          </span>
+                                        </div>
+                                      </div>
+
+                                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                                        {isOptionalOrToFollow ? (
+                                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-300">
+                                            <Clock className="w-2.5 h-2.5" />
+                                            <span>{req.isToFollow ? 'To Follow' : 'If Applicable'}</span>
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 border border-orange-300">
+                                            <AlertCircle className="w-2.5 h-2.5 text-orange-700" />
+                                            <span>Not Uploaded</span>
+                                          </span>
+                                        )}
+
+                                        <label
+                                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all shadow-2xs shrink-0 ${
+                                            isUploading
+                                              ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                                              : 'bg-[#159847] hover:bg-[#12823c] text-white cursor-pointer'
+                                          }`}
+                                          title={`Upload ${req.title}`}
+                                        >
+                                          {isThisUploading ? (
+                                            <>
+                                              <RefreshCw className="w-3 h-3 animate-spin" />
+                                              <span>Uploading...</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Upload className="w-3 h-3" />
+                                              <span>Upload File</span>
+                                            </>
+                                          )}
+                                          <input
+                                            type="file"
+                                            accept={req.accept || '.pdf,.jpg,.jpeg,.png'}
+                                            disabled={isUploading}
+                                            className="hidden"
+                                            onChange={(e) => {
+                                              if (e.target.files && e.target.files[0]) {
+                                                handleUploadAdditionalDoc(e.target.files[0], {
+                                                  docId: req.id,
+                                                  title: req.title
+                                                });
+                                                e.target.value = '';
+                                              }
+                                            }}
+                                          />
+                                        </label>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
                         )}
                       </>
                     );

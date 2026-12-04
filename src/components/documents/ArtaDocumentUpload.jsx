@@ -204,13 +204,147 @@ export const SPECIAL_BUSINESS_TYPES_CONFIG = [
  * Get active requirements based on the official Bogo City BPLO Documentary Requirements list
  */
 export const getArtaRequirements = (formData = {}) => {
-  const isNew = formData.applicationType !== 'Renewal';
+  const isClosure = formData.applicationType === 'Closure';
+  const isRenewal = formData.applicationType === 'Renewal';
+  const isNew = !isRenewal && !isClosure;
   const orgType = formData.typeOfOrganization || 'Single';
   const isRented = Boolean(formData.isRented);
   const isMarketStall = Boolean(formData.isMarketStall);
   const isFranchisee = Boolean(formData.isFranchisee);
   const isRepresentative = Boolean(formData.isRepresentative);
   const selectedSpecialKeys = formData.specialBusinessTypes || [];
+
+  if (isClosure) {
+    // BUSINESS CLOSURE Requirements (Official City of Bogo BPLO Business Closure Slip)
+    const closureList = [
+      {
+        id: 'closure_letter_request',
+        itemNo: 1,
+        code: 'CLS-01',
+        title: 'Letter Request for Business Closure (Addressed to City Mayor / BPLO Head)',
+        subtitle: 'Letter Request addressed to: MARIA CIELO A. MARTINEZ — CITY MAYOR / BPLO, HEAD, CITY OF BOGO',
+        issuingOffice: 'Business Owner / Applicant',
+        issuingOfficeShort: 'Owner',
+        legalBasis: 'BPLO Business Closure Requirements Item 1',
+        isMandatory: true,
+        category: 'core',
+        copyType: 'Original signed letter',
+        accept: '.pdf,.jpg,.jpeg,.png',
+        formats: 'PDF, JPG, PNG (Max 10MB)'
+      },
+      {
+        id: 'closure_cancellation_cert',
+        itemNo: 2,
+        code: 'CLS-02',
+        title: "Certificate of Cancellation of Business Name Registration / Copy of Other LGU's Current Business Permit",
+        subtitle: "DTI / SEC / CDA Certificate of Cancellation of Business Name Registration OR copy of other LGU's current Business Permit",
+        issuingOffice: 'DTI / SEC / CDA / Other LGU',
+        issuingOfficeShort: 'DTI / SEC / LGU',
+        legalBasis: 'BPLO Business Closure Requirements Item 2',
+        isMandatory: true,
+        category: 'core',
+        copyType: 'Original / Certified copy',
+        accept: '.pdf,.jpg,.jpeg,.png',
+        formats: 'PDF, JPG, PNG (Max 10MB)'
+      },
+      {
+        id: 'closure_income_statement',
+        itemNo: 3,
+        code: 'CLS-03',
+        title: 'Notarized Income Statement for the Current Year / BIR 1701Q / BIR Monthly Remittances',
+        subtitle: 'Notarized Income Statement for the current year OR BIR Form 1701Q / BIR Monthly Remittances',
+        issuingOffice: 'BIR / Notary Public',
+        issuingOfficeShort: 'BIR / Notary',
+        legalBasis: 'BPLO Business Closure Requirements Item 3',
+        isMandatory: true,
+        category: 'core',
+        copyType: 'Notarized / BIR Return',
+        accept: '.pdf,.jpg,.jpeg,.png',
+        formats: 'PDF, JPG, PNG (Max 10MB)'
+      },
+      {
+        id: 'closure_board_res_franchise',
+        itemNo: 4,
+        code: 'CLS-04',
+        title: 'Board Resolution for Closure of Business / Franchise Termination',
+        subtitle: 'Board Resolution for Closure of Business (for Partnership, Corporation, One Person Corporation, Cooperative) or Franchise Termination (if Franchisee)',
+        issuingOffice: 'Corporate Board / Franchisor',
+        issuingOfficeShort: 'Board / Franchisor',
+        legalBasis: 'BPLO Business Closure Requirements Item 4',
+        isMandatory: orgType !== 'Single' || isFranchisee,
+        category: 'core',
+        copyType: 'Notarized Resolution / Termination',
+        accept: '.pdf,.jpg,.jpeg,.png',
+        formats: 'PDF, JPG, PNG (Max 10MB)'
+      },
+      {
+        id: 'closure_permit_plate',
+        itemNo: 5,
+        code: 'CLS-05',
+        title: "Original Mayor's Business Permit & License Plate",
+        subtitle: "Clear photo/scan of Original Mayor's Business Permit & License Plate (physical originals to be surrendered at BPLO counter)",
+        issuingOffice: 'BPLO (For Physical Surrender)',
+        issuingOfficeShort: 'BPLO Surrender',
+        legalBasis: 'BPLO Business Closure Requirements Item 5',
+        isMandatory: true,
+        category: 'core',
+        copyType: 'Original Permit & Plate',
+        accept: '.pdf,.jpg,.jpeg,.png',
+        formats: 'PDF, JPG, PNG (Max 10MB)'
+      },
+      {
+        id: 'closure_inspection_report',
+        itemNo: 6,
+        code: 'CLS-06',
+        title: 'Inspection Report',
+        subtitle: 'On-site closure verification Inspection Report conducted by BPLO personnel',
+        issuingOffice: 'Business Permit and Licensing Office (BPLO)',
+        issuingOfficeShort: 'BPLO',
+        legalBasis: 'BPLO Business Closure Requirements Item 6',
+        isMandatory: true,
+        category: 'core',
+        copyType: 'Inspection Report',
+        accept: '.pdf,.jpg,.jpeg,.png',
+        formats: 'PDF, JPG, PNG (Max 10MB)'
+      }
+    ];
+
+    if (isRepresentative) {
+      closureList.push({
+        id: 'rep_authorization',
+        itemNo: 'Rep-1',
+        code: 'REP-01',
+        title: "Authorization letter executed by the Business Owner or Secretary's Certificate indicating specific transaction",
+        subtitle: "Duly signed Authorization Letter from the Business Owner OR Secretary's Certificate indicating the specific business closure transaction",
+        issuingOffice: 'Business Owner / Corporate Secretary',
+        issuingOfficeShort: 'Owner / Corp Sec',
+        legalBasis: 'Required if transacting through a representative (Item 1)',
+        isMandatory: true,
+        category: 'representative',
+        copyType: 'Original signed copy',
+        accept: '.pdf,.jpg,.jpeg,.png',
+        formats: 'PDF, JPG, PNG (Max 10MB)'
+      });
+
+      closureList.push({
+        id: 'rep_valid_ids',
+        itemNo: 'Rep-2',
+        code: 'REP-02',
+        title: 'Any Valid ID of the Business Owner / Corporate Secretary and Authorized Representative',
+        subtitle: '1 Valid ID only: Any valid government-issued ID of the Business Owner or Corporate Secretary AND Authorized Representative (1 photocopy each)',
+        issuingOffice: 'Government Agency',
+        issuingOfficeShort: '1 Valid ID Only',
+        legalBasis: 'Required if transacting through a representative (Item 2)',
+        isMandatory: true,
+        category: 'representative',
+        copyType: '1 Valid ID only (1 photocopy each)',
+        accept: '.pdf,.jpg,.jpeg,.png',
+        formats: 'PDF, JPG, PNG (Max 10MB)'
+      });
+    }
+
+    return closureList;
+  }
 
   if (isNew) {
     const list = [];
@@ -1004,9 +1138,11 @@ export default function ArtaDocumentUpload({
             <h3 className="font-bold text-slate-900 text-base sm:text-lg flex items-center gap-2">
               <FileBadge className="w-5 h-5 text-[#159847]" />
               <span>
-                {formData.applicationType === 'Renewal'
-                  ? 'Documentary Requirements for Business Permit Renewal'
-                  : 'Documentary Requirements for New Business Permit'}
+                {formData.applicationType === 'Closure'
+                  ? 'Documentary Requirements for Business Closure'
+                  : formData.applicationType === 'Renewal'
+                    ? 'Documentary Requirements for Business Permit Renewal'
+                    : 'Documentary Requirements for New Business Permit'}
               </span>
             </h3>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -1059,7 +1195,7 @@ export default function ArtaDocumentUpload({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1 text-xs">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${formData.applicationType === 'Closure' ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-2.5 pt-1 text-xs`}>
           {/* Org Type Indicator */}
           <div className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-slate-200 shadow-2xs">
             <Building2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
@@ -1071,41 +1207,63 @@ export default function ArtaDocumentUpload({
             </div>
           </div>
 
-          {/* Rented Premise Toggle */}
-          <label className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all shadow-2xs ${
-            formData.isRented 
-              ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950 font-semibold' 
-              : 'bg-white border-slate-200 text-gray-700 hover:border-slate-300'
-          }`}>
-            <input
-              type="checkbox"
-              checked={Boolean(formData.isRented)}
-              onChange={(e) => handleToggle('isRented', e.target.checked)}
-              className="w-4 h-4 rounded text-[#159847] focus:ring-[#159847]"
-            />
-            <div className="min-w-0">
-              <span className="text-xs block truncate">Place is Rented</span>
-              <span className="text-[10px] text-gray-400 block font-normal">Adds Lease & Lessor Permit</span>
-            </div>
-          </label>
+          {formData.applicationType === 'Closure' ? (
+            /* Franchisee Toggle for Closure (triggers mandatory Franchise Termination) */
+            <label className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all shadow-2xs ${
+              formData.isFranchisee
+                ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950 font-semibold'
+                : 'bg-white border-slate-200 text-gray-700 hover:border-slate-300'
+            }`}>
+              <input
+                type="checkbox"
+                checked={Boolean(formData.isFranchisee)}
+                onChange={(e) => handleToggle('isFranchisee', e.target.checked)}
+                className="w-4 h-4 rounded text-[#159847] focus:ring-[#159847]"
+              />
+              <div className="min-w-0">
+                <span className="text-xs block truncate">Franchise Business</span>
+                <span className="text-[10px] text-gray-400 block font-normal">Requires Franchise Termination (Item 4)</span>
+              </div>
+            </label>
+          ) : (
+            <>
+              {/* Rented Premise Toggle */}
+              <label className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all shadow-2xs ${
+                formData.isRented 
+                  ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950 font-semibold' 
+                  : 'bg-white border-slate-200 text-gray-700 hover:border-slate-300'
+              }`}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.isRented)}
+                  onChange={(e) => handleToggle('isRented', e.target.checked)}
+                  className="w-4 h-4 rounded text-[#159847] focus:ring-[#159847]"
+                />
+                <div className="min-w-0">
+                  <span className="text-xs block truncate">Place is Rented</span>
+                  <span className="text-[10px] text-gray-400 block font-normal">Adds Lease & Lessor Permit</span>
+                </div>
+              </label>
 
-          {/* Public Market Stall Toggle */}
-          <label className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all shadow-2xs ${
-            formData.isMarketStall 
-              ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950 font-semibold' 
-              : 'bg-white border-slate-200 text-gray-700 hover:border-slate-300'
-          }`}>
-            <input
-              type="checkbox"
-              checked={Boolean(formData.isMarketStall)}
-              onChange={(e) => handleToggle('isMarketStall', e.target.checked)}
-              className="w-4 h-4 rounded text-[#159847] focus:ring-[#159847]"
-            />
-            <div className="min-w-0">
-              <span className="text-xs block truncate">Bogo Public Market Stall</span>
-              <span className="text-[10px] text-gray-400 block font-normal">Adds Stall Clearance (Item 12)</span>
-            </div>
-          </label>
+              {/* Public Market Stall Toggle */}
+              <label className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all shadow-2xs ${
+                formData.isMarketStall 
+                  ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950 font-semibold' 
+                  : 'bg-white border-slate-200 text-gray-700 hover:border-slate-300'
+              }`}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.isMarketStall)}
+                  onChange={(e) => handleToggle('isMarketStall', e.target.checked)}
+                  className="w-4 h-4 rounded text-[#159847] focus:ring-[#159847]"
+                />
+                <div className="min-w-0">
+                  <span className="text-xs block truncate">Bogo Public Market Stall</span>
+                  <span className="text-[10px] text-gray-400 block font-normal">Adds Stall Clearance (Item 12)</span>
+                </div>
+              </label>
+            </>
+          )}
 
           {/* Transacting via Representative Toggle */}
           <label className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all shadow-2xs ${
@@ -1126,8 +1284,10 @@ export default function ArtaDocumentUpload({
           </label>
         </div>
 
-        {/* Specific Industry Clearances Selector Trigger */}
-        <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-slate-200/60">
+        {/* Specific Industry Clearances Selector Trigger (New & Renewal only) */}
+        {formData.applicationType !== 'Closure' && (
+          <>
+          <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-slate-200/60">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-semibold text-slate-700">Specific Business Clearances (Items a–m):</span>
             {(formData.specialBusinessTypes || []).length > 0 ? (
@@ -1189,6 +1349,8 @@ export default function ArtaDocumentUpload({
               })}
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
 
@@ -1536,14 +1698,31 @@ export default function ArtaDocumentUpload({
             <div className="p-6 overflow-y-auto space-y-4 text-xs font-mono text-slate-900 leading-relaxed bg-[#FFFDF9]">
               <div className="text-center border-b border-slate-300 pb-3">
                 <h3 className="font-bold text-sm tracking-wide uppercase">
-                  {formData.applicationType === 'Renewal'
-                    ? 'Documentary Requirements for Business Permit Renewal'
-                    : 'Documentary Requirements for New Business Permit'}
+                  {formData.applicationType === 'Closure'
+                    ? 'Documentary Requirements for Business Closure'
+                    : formData.applicationType === 'Renewal'
+                      ? 'Documentary Requirements for Business Permit Renewal'
+                      : 'Documentary Requirements for New Business Permit'}
                 </h3>
                 <p className="text-[11px] text-gray-600 mt-0.5">City of Bogo • Business Permit and Licensing Office</p>
               </div>
 
-              {formData.applicationType === 'Renewal' ? (
+              {formData.applicationType === 'Closure' ? (
+                /* CLOSURE Items matching official City of Bogo BPLO slip verbatim */
+                <div className="space-y-2 text-[11px]">
+                  <div>
+                    <p>1) Letter Request addressed to:</p>
+                    <p className="pl-5 font-bold">MARIA CIELO A. MARTINEZ</p>
+                    <p className="pl-5 font-bold">CITY MAYOR / BPLO, HEAD</p>
+                    <p className="pl-5 font-bold">CITY OF BOGO</p>
+                  </div>
+                  <p>2) Certificate of Cancellation of Business Name Registration / Copy of other LGU&apos;s Current Business Permit</p>
+                  <p>3) Notarized Income Statement for the current year / BIR 1701Q / BIR Monthly Remittances;</p>
+                  <p>4) Board Resolution for Closure of Business for Partnership, Corporation, One Person Corporation, Cooperative; Franchise Termination, if Franchisee;</p>
+                  <p>5) Original Mayor&apos;s Business Permit &amp; License Plate;</p>
+                  <p>6) Inspection Report.</p>
+                </div>
+              ) : formData.applicationType === 'Renewal' ? (
                 /* RENEWAL Items matching official photo (without Application Form item) */
                 <div className="space-y-1.5 text-[11px]">
                   <p>1) Last year's Income Statement (Notarized) for those without BIR / BIR 1701 / BIR 2551Q Or 2550Q (1st, 2nd, 3rd & 4th Q) Remittances;</p>

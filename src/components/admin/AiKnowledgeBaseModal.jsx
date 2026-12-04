@@ -12,7 +12,8 @@ import {
   Database,
   BookOpen,
   Globe,
-  ExternalLink
+  ExternalLink,
+  ClipboardPaste
 } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
 
@@ -37,12 +38,13 @@ export default function AiKnowledgeBaseModal({
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isImportingUrl, setIsImportingUrl] = useState(false);
+  const [isImportingText, setIsImportingText] = useState(false);
   const [resyncingId, setResyncingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  // Mode tab: 'file' | 'website'
+  // Mode tab: 'file' | 'website' | 'text'
   const [activeTab, setActiveTab] = useState('file');
 
   // Upload file form fields
@@ -54,6 +56,12 @@ export default function AiKnowledgeBaseModal({
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [websiteTitle, setWebsiteTitle] = useState('');
   const [websiteCategory, setWebsiteCategory] = useState('Official Website');
+
+  // Paste text / webpage content fallback fields
+  const [pastedTitle, setPastedTitle] = useState('');
+  const [pastedSourceUrl, setPastedSourceUrl] = useState('');
+  const [pastedCategory, setPastedCategory] = useState('Official Website');
+  const [pastedContent, setPastedContent] = useState('');
 
   const fetchDocuments = async () => {
     setIsLoading(true);
@@ -203,6 +211,58 @@ export default function AiKnowledgeBaseModal({
     }
   };
 
+  const handleImportText = async (e) => {
+    e.preventDefault();
+    if (!pastedTitle.trim() || pastedContent.trim().length < 30) {
+      setErrorMessage('Please enter a title and paste at least 30 characters of webpage or document text.');
+      return;
+    }
+
+    setIsImportingText(true);
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    try {
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+      const res = await fetch(`${supabaseUrl}/functions/v1/bplo-ai-knowledge`, {
+        method: 'POST',
+        headers: {
+          apikey: supabaseKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          action: 'import_text',
+          title: pastedTitle.trim(),
+          sourceUrl: pastedSourceUrl.trim(),
+          category: pastedCategory,
+          content: pastedContent.trim(),
+          tenantCode,
+          uploadedBy: currentUser?.fullName || currentUser?.email || 'BPLO Admin'
+        })
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload?.success) {
+        throw new Error(payload?.error || `Save failed (Status ${res.status})`);
+      }
+
+      setSuccessMessage(
+        `"${payload.document?.title || pastedTitle.trim()}" has been indexed in Gemini File Search! The BPLO AI Assistant can now answer questions from this content.`
+      );
+      setPastedTitle('');
+      setPastedSourceUrl('');
+      setPastedContent('');
+      await fetchDocuments();
+    } catch (err) {
+      console.error('Import text KB error:', err);
+      setErrorMessage(err.message || 'Failed to save pasted content to AI Knowledge Base.');
+    } finally {
+      setIsImportingText(false);
+    }
+  };
+
   const handleResyncWebsite = async (doc) => {
     setResyncingId(doc.id);
     setErrorMessage('');
@@ -339,7 +399,25 @@ export default function AiKnowledgeBaseModal({
           {errorMessage && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
+              <div className="flex-1 space-y-1.5">
+                <span className="block">{errorMessage}</span>
+                {activeTab === 'website' && /403|401|firewall|JavaScript|readable text/i.test(errorMessage) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPastedSourceUrl(websiteUrl.trim());
+                      if (websiteTitle.trim()) setPastedTitle(websiteTitle.trim());
+                      setPastedCategory(websiteCategory);
+                      setActiveTab('text');
+                      setErrorMessage('');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 text-rose-800 text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5" />
+                    <span>Switch to Paste Text / Webpage tab instead →</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -383,6 +461,21 @@ export default function AiKnowledgeBaseModal({
                 >
                   <Globe className="w-3.5 h-3.5" />
                   <span>Import Website URL</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('text');
+                    setErrorMessage('');
+                  }}
+                  className={`px-3.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                    activeTab === 'text'
+                      ? 'bg-[#159847] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <span>Paste Text / Webpage</span>
                 </button>
               </div>
 
@@ -478,7 +571,7 @@ export default function AiKnowledgeBaseModal({
                   </button>
                 </div>
               </form>
-            ) : (
+            ) : activeTab === 'website' ? (
               /* Import Website URL Form */
               <form onSubmit={handleImportWebsite} className="space-y-3.5">
                 <div>
@@ -548,6 +641,92 @@ export default function AiKnowledgeBaseModal({
                       <>
                         <Globe className="w-3.5 h-3.5" />
                         <span>Import Website &amp; Train AI</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              /* Paste Text / Webpage Content Fallback Form */
+              <form onSubmit={handleImportText} className="space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-7">
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      Title *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={pastedTitle}
+                      onChange={(e) => setPastedTitle(e.target.value)}
+                      placeholder="e.g. City of Bogo Business Permit Guidelines"
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:ring-2 focus:ring-[#159847] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-5">
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      Category
+                    </label>
+                    <select
+                      value={pastedCategory}
+                      onChange={(e) => setPastedCategory(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:ring-2 focus:ring-[#159847] focus:outline-none"
+                    >
+                      {DOCUMENT_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Source Website URL <span className="font-normal text-slate-400">(optional — for AI reference)</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={pastedSourceUrl}
+                    onChange={(e) => setPastedSourceUrl(e.target.value)}
+                    placeholder="https://cityofbogocebu.gov.ph/..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:ring-2 focus:ring-[#159847] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Webpage Text / Official Info *
+                  </label>
+                  <textarea
+                    rows={6}
+                    required
+                    value={pastedContent}
+                    onChange={(e) => setPastedContent(e.target.value)}
+                    placeholder="Open the website in your browser, select the text (Ctrl+A → Ctrl+C), and paste it here. Works even for firewall-protected websites, Facebook advisories, or memos."
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:ring-2 focus:ring-[#159847] focus:outline-none resize-y"
+                  />
+                  <p className="text-[10.5px] text-slate-500 mt-1">
+                    Tip: Best for websites that return HTTP 403 (firewall-protected) or require login/JavaScript.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={isImportingText || !pastedTitle.trim() || pastedContent.trim().length < 30}
+                    className="px-6 py-2.5 rounded-full bg-[#159847] hover:bg-[#12823c] disabled:opacity-50 text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-sm"
+                  >
+                    {isImportingText ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Indexing in Gemini...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Save &amp; Train AI Assistant</span>
                       </>
                     )}
                   </button>

@@ -2733,6 +2733,10 @@ export function BusinessPermitForm({
                   <input type="radio" name="applicationType" value="Renewal" checked={formData.applicationType === 'Renewal'} onChange={handleChange} className="w-4 h-4 text-[#159847] focus:ring-[#159847]" />
                   <span>1.2 Renewal</span>
                 </label>
+                <label className={`flex items-center gap-2 cursor-pointer text-xs font-medium ${formData.applicationType === 'Closure' ? 'text-rose-700 font-bold' : 'text-gray-700 hover:text-gray-900'}`}>
+                  <input type="radio" name="applicationType" value="Closure" checked={formData.applicationType === 'Closure'} onChange={handleChange} className="w-4 h-4 text-rose-600 focus:ring-rose-500" />
+                  <span>1.3 Business Closure</span>
+                </label>
               </div>
             </div>
 
@@ -2771,13 +2775,28 @@ export function BusinessPermitForm({
               </label>
             </div>
 
-            {/* 5. Business Start Date */}
+            {/* 5. Business Start Date / Date of Closure */}
             <div className="md:col-span-2">
-              <label className="font-semibold text-gray-700 block mb-2 text-[11px] uppercase tracking-wide">5. Business Start Date:</label>
+              <label className="font-semibold text-gray-700 block mb-2 text-[11px] uppercase tracking-wide">
+                {formData.applicationType === 'Closure' ? '5. Date of Closure:' : '5. Business Start Date:'}
+              </label>
               <input type="date" name="businessStartDate" value={formData.businessStartDate} onChange={handleChange} className="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-[#159847]/30 focus:border-[#159847] font-medium" />
             </div>
 
           </div>
+
+          {formData.applicationType === 'Closure' && (
+            <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200 text-rose-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span className="font-bold block text-rose-900">
+                  Application for Business Closure / Retirement Selected
+                </span>
+                <span className="text-[11px] text-rose-800 block mt-0.5">
+                  Please address your Letter Request to <strong>MARIA CIELO A. MARTINEZ — CITY MAYOR / BPLO, HEAD, CITY OF BOGO</strong>, attach the 6 closure requirements below, and bring your <strong>Original Mayor&apos;s Business Permit &amp; License Plate</strong> for physical surrender at the BPLO counter.
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Section 6 - 12 General Information */}
@@ -3202,7 +3221,7 @@ export function BusinessPermitForm({
                   <th className="p-2.5 w-24 border-r border-slate-300">23. Units</th>
                   <th className="p-2.5 w-36 border-r border-slate-300">24. Capitalization (New)</th>
                   <th className="p-2.5 text-center border-r border-slate-300" colSpan={2}>
-                    25. Gross Sales / Receipts (Renewal)
+                    25. Gross Sales / Receipts (Renewal / Closure)
                     <div className="grid grid-cols-2 border-t border-slate-300 mt-1 pt-1 text-[10px] font-semibold text-gray-600">
                       <span className="border-r border-slate-300">25.1 Essential</span>
                       <span>25.2 Non-essential</span>

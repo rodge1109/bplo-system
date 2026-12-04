@@ -612,7 +612,7 @@ export default function AppNavbar({
               <div className="space-y-3 pt-1 text-xs">
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                   <span className="text-[10px] font-bold text-[#005CE6] block uppercase tracking-wider">Announcement • October 2026</span>
-                  <h4 className="font-bold text-slate-900 mt-0.5">Online Business Permit Renewal & New Registrations Active</h4>
+                  <h4 className="font-bold text-slate-900 mt-0.5">Online New Permits, Renewals &amp; Business Closures Active</h4>
                   <p className="text-[11px] text-slate-600 mt-1">All business establishments can now submit digital copies of clearances directly on the BPLO web portal with real-time tracking.</p>
                 </div>
 

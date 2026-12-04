@@ -16,9 +16,9 @@ import { supabase } from '../../supabaseClient';
 const QUICK_PROMPTS = [
   'What are the requirements for a New Business Permit?',
   'Requirements for Business Permit Renewal?',
+  'Requirements for Business Closure?',
   'What if my place of business is rented?',
   'How do I view my Tax Order of Payment?',
-  'Representative requirements (Valid ID)?',
   'Unsaon pag-track sa akong application?'
 ];
 
@@ -27,6 +27,21 @@ const QUICK_PROMPTS = [
  */
 function getLocalFallbackReply(question) {
   const q = question.toLowerCase();
+  if (q.includes('clos') || q.includes('retire') || q.includes('sirado') || q.includes('sarado') || q.includes('cancel')) {
+    return (
+      '**Documentary Requirements for Business Closure (City of Bogo BPLO):**\n' +
+      '1. **Letter Request** addressed to:\n   **MARIA CIELO A. MARTINEZ**\n   **CITY MAYOR / BPLO, HEAD**\n   **CITY OF BOGO**\n' +
+      '2. **Certificate of Cancellation of Business Name Registration** / Copy of other LGU\'s Current Business Permit\n' +
+      '3. **Notarized Income Statement for the current year** / BIR 1701Q / BIR Monthly Remittances\n' +
+      '4. **Board Resolution for Closure of Business** (for Partnership, Corporation, One Person Corporation, Cooperative); **Franchise Termination**, if Franchisee\n' +
+      '5. **Original Mayor\'s Business Permit & License Plate**\n' +
+      '6. **Inspection Report**\n\n' +
+      '**If transacting through a representative:**\n' +
+      '• Authorization letter executed by the Business Owner or Secretary\'s Certificate indicating specific transaction\n' +
+      '• Any valid ID of the Business Owner or Corporate Secretary and Authorized Representative (1 photocopy each)\n\n' +
+      'Select **1.3 Business Closure** in Section 1 of the online application form to submit!'
+    );
+  }
   if (q.includes('renew')) {
     return (
       '**Documentary Requirements for Business Permit Renewal (City of Bogo BPLO):**\n' +
@@ -82,7 +97,7 @@ function getLocalFallbackReply(question) {
     '• Barangay Clearance & Sanitary Permit (CHO)\n' +
     '• BPLO Inspection Report & Fire Safety Inspection Certificate / FSIC (BFP — to follow)\n' +
     '• If Rented: Notarized Contract of Lease + Lessor\'s Business Permit\n\n' +
-    'Ask me about **Renewal**, **Rented Premises**, **Representative IDs**, **₱200 Platform Fee**, or **Tracking your Tax Assessment**!'
+    'Ask me about **Renewal**, **Business Closure**, **Rented Premises**, **Representative IDs**, **₱200 Platform Fee**, or **Tracking your Tax Assessment**!'
   );
 }
 
@@ -154,7 +169,7 @@ export default function BploAiChatbot({ activeTenant, screenContext = '' }) {
     {
       id: 'welcome',
       role: 'assistant',
-      text: `Maayong adlaw! 👋 I'm the **${activeTenant?.name || 'City of Bogo'} BPLO AI Assistant**.\n\nAsk me in **English, Cebuano, or Tagalog** about New or Renewal requirements, rented premises, the ₱200 QR fee, or **paste your Reference Number** (e.g., \`BOGO-XXXX-XXXX\`) to check your live application status!`
+      text: `Maayong adlaw! 👋 I'm the **${activeTenant?.name || 'City of Bogo'} BPLO AI Assistant**.\n\nAsk me in **English, Cebuano, or Tagalog** about **New**, **Renewal**, or **Business Closure** requirements, rented premises, the ₱200 QR fee, or **paste your Reference Number** (e.g., \`BOGO-XXXX-XXXX\`) to check your live application status!`
     }
   ]);
 

@@ -210,7 +210,7 @@ export default function PlatformFeeGate({
             Platform Processing Fee
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1 max-w-md">
-            Scan the QR code below to pay the <strong className="text-gray-800">₱200.00</strong> online platform fee before proceeding to the Unified Business Permit Application Form.
+            Scan the QR code below to pay the <strong className="text-gray-800">₱200.00</strong> online platform fee before proceeding to your New, Renewal, or Business Closure Application Form.
           </p>
         </div>
 
