@@ -14,13 +14,15 @@ import {
   Building2,
   Calendar,
   AlertTriangle,
-  Edit3
+  Edit3,
+  ClipboardCheck
 } from 'lucide-react';
 
 export default function AcknowledgementReceiptModal({
   receiptData,
   onClose,
   onOpenTracker,
+  onOpenSurvey,
   onEditApplication,
   activeTenant
 }) {
@@ -370,6 +372,21 @@ export default function AcknowledgementReceiptModal({
               >
                 <Edit3 className="w-3.5 h-3.5 text-amber-700" />
                 <span>Edit Form Info</span>
+              </button>
+            )}
+
+            {onOpenSurvey && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenSurvey(receiptData.referenceNo || '', receiptData.applicationType || '');
+                  onClose();
+                }}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                title="Answer the official ARTA Client Satisfaction Measurement Survey"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5 text-[#159847]" />
+                <span>Rate Service (ARTA)</span>
               </button>
             )}
           </div>

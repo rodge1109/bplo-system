@@ -38,12 +38,14 @@ import {
   RotateCcw,
   Calculator,
   Sparkles,
-  Save
+  Save,
+  BarChart3
 } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
 import { TENANTS } from '../../constants/tenants';
 import BusinessPermitViewModal from './BusinessPermitViewModal';
 import AiKnowledgeBaseModal from './AiKnowledgeBaseModal';
+import ArtaSurveyAnalyticsModal from './ArtaSurveyAnalyticsModal';
 import { getArtaRequirements } from '../documents/ArtaDocumentUpload';
 import { uploadToCloudinary } from '../../services/cloudinaryService';
 import { extractAssessmentFromPdf } from '../../services/pdfAssessmentExtractor';
@@ -70,7 +72,8 @@ export const DEFAULT_ASSESSMENT_CHARGES = [
 export default function AdminEvaluationDashboard({
   currentUser,
   activeTenant,
-  onSwitchToApplicantView
+  onSwitchToApplicantView,
+  onOpenSurvey
 }) {
   const [applications, setApplications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -106,6 +109,9 @@ export default function AdminEvaluationDashboard({
 
   // AI Knowledge Base Uploader Modal
   const [showKnowledgeBaseModal, setShowKnowledgeBaseModal] = useState(false);
+
+  // ARTA CSM Survey Analytics Modal
+  const [showSurveyAnalyticsModal, setShowSurveyAnalyticsModal] = useState(false);
 
   // Fetch applications from Supabase + localStorage cache
   const fetchApplications = async () => {
@@ -1082,6 +1088,16 @@ INSTRUCTIONS FOR APPLICANT:
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-200" />
             <span>AI Knowledge Base</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSurveyAnalyticsModal(true)}
+            className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/30 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+            title="View ARTA Client Satisfaction Measurement (CSM) Survey Analytics & Export CSV"
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-emerald-200" />
+            <span>ARTA CSM Report</span>
           </button>
 
           <button
@@ -2605,6 +2621,14 @@ INSTRUCTIONS FOR APPLICANT:
         onClose={() => setShowKnowledgeBaseModal(false)}
         activeTenant={activeTenant}
         currentUser={currentUser}
+      />
+
+      {/* ARTA CSM Satisfaction Survey Analytics Modal */}
+      <ArtaSurveyAnalyticsModal
+        isOpen={showSurveyAnalyticsModal}
+        onClose={() => setShowSurveyAnalyticsModal(false)}
+        activeTenant={activeTenant}
+        onOpenPublicSurvey={onOpenSurvey}
       />
 
     </div>

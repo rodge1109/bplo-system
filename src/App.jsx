@@ -10,6 +10,7 @@ import ApplicationTracker from './components/documents/ApplicationTracker';
 import AdminEvaluationDashboard from './components/admin/AdminEvaluationDashboard';
 import PlatformFeeGate from './components/payment/PlatformFeeGate';
 import BploAiChatbot from './components/chat/BploAiChatbot';
+import ArtaSurveyPage from './components/survey/ArtaSurveyPage';
 
 // Cart Context
 const CartContext = createContext();
@@ -104,15 +105,52 @@ export default function RestaurantApp() {
     return { open: false, ref: '' };
   };
 
-  // Application Tracker and e-AR Receipt state (initialized directly from URL if visiting /track)
-  const initialTrackerState = parseTrackerFromUrl();
+  // Parse direct ARTA CSM Survey URL: /survey, /csm, /survey/<REF>, /?survey=1, or #/survey/<REF>
+  const parseSurveyFromUrl = () => {
+    try {
+      const path = (window.location.pathname || '').replace(/\/+$/, '');
+      const params = new URLSearchParams(window.location.search);
+      const hash = (window.location.hash || '').replace(/^#\/?/, '').replace(/\/+$/, '');
+
+      const pathMatch = path.match(/^\/(?:survey|csm)(?:\/(.+))?$/i);
+      if (pathMatch) {
+        const refFromPath = pathMatch[1] ? decodeURIComponent(pathMatch[1]).trim() : '';
+        const refFromQuery = (params.get('ref') || params.get('reference') || '').trim();
+        return { open: true, ref: refFromPath || refFromQuery, service: (params.get('service') || '').trim() };
+      }
+
+      const hashMatch = hash.match(/^(?:survey|csm)(?:\/(.+))?$/i);
+      if (hashMatch) {
+        const refFromHash = hashMatch[1] ? decodeURIComponent(hashMatch[1]).trim() : '';
+        const refFromQuery = (params.get('ref') || params.get('reference') || '').trim();
+        return { open: true, ref: refFromHash || refFromQuery, service: (params.get('service') || '').trim() };
+      }
+
+      const surveyParam = params.get('survey') || params.get('csm');
+      if (surveyParam === '1' || surveyParam === 'true') {
+        const refParam = (params.get('ref') || params.get('reference') || '').trim();
+        return { open: true, ref: refParam, service: (params.get('service') || '').trim() };
+      }
+    } catch (e) {
+      console.warn('Survey URL parse notice:', e);
+    }
+    return { open: false, ref: '', service: '' };
+  };
+
+  // Application Tracker, ARTA Survey, and e-AR Receipt state (initialized directly from URL)
+  const initialSurveyState = parseSurveyFromUrl();
+  const initialTrackerState = initialSurveyState.open ? { open: false, ref: '' } : parseTrackerFromUrl();
   const [trackerOpen, setTrackerOpen] = useState(initialTrackerState.open);
   const [trackerInitialRef, setTrackerInitialRef] = useState(initialTrackerState.ref);
+  const [surveyOpen, setSurveyOpen] = useState(initialSurveyState.open);
+  const [surveyInitialRef, setSurveyInitialRef] = useState(initialSurveyState.ref);
+  const [surveyInitialService, setSurveyInitialService] = useState(initialSurveyState.service);
   const [activeReceiptData, setActiveReceiptData] = useState(null);
   const [editingApplication, setEditingApplication] = useState(null);
 
   const openTrackerView = (ref = '') => {
     const cleanRef = (ref || '').trim();
+    setSurveyOpen(false);
     setTrackerInitialRef(cleanRef);
     setTrackerOpen(true);
     try {
@@ -133,12 +171,48 @@ export default function RestaurantApp() {
     } catch (e) {}
   };
 
-  // Sync browser Back/Forward navigation with tracker view
+  const openSurveyView = (ref = '', service = '') => {
+    const cleanRef = (ref || '').trim();
+    const cleanService = (service || '').trim();
+    setTrackerOpen(false);
+    setSurveyInitialRef(cleanRef);
+    setSurveyInitialService(cleanService);
+    setSurveyOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try {
+      const targetUrl = cleanRef ? `/survey/${encodeURIComponent(cleanRef)}` : '/survey';
+      if (window.location.pathname !== targetUrl) {
+        window.history.pushState({ surveyOpen: true, ref: cleanRef }, '', targetUrl);
+      }
+    } catch (e) {}
+  };
+
+  const closeSurveyView = () => {
+    setSurveyOpen(false);
+    setSurveyInitialRef('');
+    setSurveyInitialService('');
+    try {
+      if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
+        window.history.pushState({ surveyOpen: false }, '', '/');
+      }
+    } catch (e) {}
+  };
+
+  // Sync browser Back/Forward navigation with tracker & survey views
   useEffect(() => {
     const handlePopState = () => {
-      const next = parseTrackerFromUrl();
-      setTrackerOpen(next.open);
-      setTrackerInitialRef(next.ref);
+      const nextSurvey = parseSurveyFromUrl();
+      if (nextSurvey.open) {
+        setTrackerOpen(false);
+        setSurveyOpen(true);
+        setSurveyInitialRef(nextSurvey.ref);
+        setSurveyInitialService(nextSurvey.service);
+        return;
+      }
+      setSurveyOpen(false);
+      const nextTracker = parseTrackerFromUrl();
+      setTrackerOpen(nextTracker.open);
+      setTrackerInitialRef(nextTracker.ref);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -410,6 +484,8 @@ export default function RestaurantApp() {
           onLogout={handleLogout}
           onOpenTracker={() => (trackerOpen ? closeTrackerView() : openTrackerView())}
           isTrackerActive={trackerOpen}
+          onOpenSurvey={() => (surveyOpen ? closeSurveyView() : openSurveyView())}
+          isSurveyActive={surveyOpen}
           onQuickStaffLogin={() => {
             const adminUser = {
               id: 'demo-admin',
@@ -421,6 +497,7 @@ export default function RestaurantApp() {
             setCurrentUser(adminUser);
             setViewMode('admin');
             closeTrackerView();
+            closeSurveyView();
             try {
               localStorage.setItem('bplo_currentUser', JSON.stringify(adminUser));
             } catch (e) {
@@ -429,7 +506,15 @@ export default function RestaurantApp() {
           }}
         />
         <main className="flex-1 py-4 px-2 sm:px-4 flex flex-col">
-          {trackerOpen ? (
+          {surveyOpen ? (
+            <ArtaSurveyPage
+              activeTenant={activeTenant}
+              initialReferenceNo={surveyInitialRef}
+              initialServiceAvailed={surveyInitialService}
+              onClose={closeSurveyView}
+              onOpenTracker={(ref) => openTrackerView(ref)}
+            />
+          ) : trackerOpen ? (
             <ApplicationTracker
               initialReferenceNo={trackerInitialRef}
               onClose={closeTrackerView}
@@ -459,6 +544,7 @@ export default function RestaurantApp() {
             receiptData={activeReceiptData}
             onClose={() => setActiveReceiptData(null)}
             onOpenTracker={(ref) => openTrackerView(ref)}
+            onOpenSurvey={(ref, svc) => openSurveyView(ref, svc)}
             onEditApplication={handleEditApplication}
             activeTenant={activeTenant}
           />
@@ -467,7 +553,7 @@ export default function RestaurantApp() {
         {/* Floating BPLO Gemini AI Assistant */}
         <BploAiChatbot
           activeTenant={activeTenant}
-          screenContext={trackerOpen ? 'Application Status Tracker' : 'Login & Welcome Screen'}
+          screenContext={surveyOpen ? 'ARTA Client Satisfaction Survey' : trackerOpen ? 'Application Status Tracker' : 'Login & Welcome Screen'}
         />
       </div>
     );
@@ -484,14 +570,25 @@ export default function RestaurantApp() {
           onLogout={handleLogout}
           onOpenTracker={() => (trackerOpen ? closeTrackerView() : openTrackerView())}
           isTrackerActive={trackerOpen}
+          onOpenSurvey={() => (surveyOpen ? closeSurveyView() : openSurveyView())}
+          isSurveyActive={surveyOpen}
           viewMode={viewMode}
           onToggleViewMode={() => {
             closeTrackerView();
+            closeSurveyView();
             setViewMode(v => v === 'admin' ? 'applicant' : 'admin');
           }}
         />
         <main className="flex-1 py-4 px-2 sm:px-4">
-          {trackerOpen ? (
+          {surveyOpen ? (
+            <ArtaSurveyPage
+              activeTenant={activeTenant}
+              initialReferenceNo={surveyInitialRef}
+              initialServiceAvailed={surveyInitialService}
+              onClose={closeSurveyView}
+              onOpenTracker={(ref) => openTrackerView(ref)}
+            />
+          ) : trackerOpen ? (
             <ApplicationTracker
               initialReferenceNo={trackerInitialRef}
               onClose={closeTrackerView}
@@ -505,6 +602,7 @@ export default function RestaurantApp() {
               currentUser={currentUser}
               activeTenant={activeTenant}
               onSwitchToApplicantView={() => setViewMode('applicant')}
+              onOpenSurvey={() => openSurveyView()}
             />
           ) : !platformFeePayment && !editingApplication ? (
             <PlatformFeeGate
@@ -551,6 +649,7 @@ export default function RestaurantApp() {
             receiptData={activeReceiptData}
             onClose={() => setActiveReceiptData(null)}
             onOpenTracker={(ref) => openTrackerView(ref)}
+            onOpenSurvey={(ref, svc) => openSurveyView(ref, svc)}
             onEditApplication={handleEditApplication}
             activeTenant={activeTenant}
           />
@@ -560,7 +659,9 @@ export default function RestaurantApp() {
         <BploAiChatbot
           activeTenant={activeTenant}
           screenContext={
-            trackerOpen
+            surveyOpen
+              ? 'ARTA Client Satisfaction Survey'
+              : trackerOpen
               ? 'Application Status Tracker'
               : viewMode === 'admin'
                 ? 'Admin Evaluation Dashboard'

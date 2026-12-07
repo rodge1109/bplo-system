@@ -15,7 +15,8 @@ import {
   HelpCircle,
   Lock,
   Layers,
-  CheckCircle2
+  CheckCircle2,
+  ClipboardCheck
 } from 'lucide-react';
 import { TENANTS } from '../../constants/tenants';
 
@@ -28,6 +29,8 @@ export default function AppNavbar({
   onOpenLogin,
   onOpenTracker,
   isTrackerActive = false,
+  onOpenSurvey,
+  isSurveyActive = false,
   viewMode = 'applicant',
   onToggleViewMode,
   onQuickStaffLogin
@@ -196,6 +199,23 @@ export default function AppNavbar({
               </button>
             )}
 
+            {/* ARTA Client Satisfaction Survey Link */}
+            {onOpenSurvey && (
+              <button
+                type="button"
+                onClick={onOpenSurvey}
+                className={`text-xs font-semibold px-3 py-1.5 rounded-full transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  isSurveyActive
+                    ? 'text-[#159847] bg-emerald-50 font-bold'
+                    : 'text-slate-600 hover:text-[#159847]'
+                }`}
+                title="ARTA Client Satisfaction Measurement (CSM) Survey"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">{isSurveyActive ? 'ARTA Survey' : 'ARTA Survey'}</span>
+              </button>
+            )}
+
             {/* Authenticated User / Staff Controls */}
             {currentUser ? (
               <div className="flex items-center gap-2">
@@ -348,6 +368,19 @@ export default function AppNavbar({
                 >
                   <Search className="w-4 h-4" />
                   <span>Track Application Status</span>
+                </button>
+              )}
+              {onOpenSurvey && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenSurvey();
+                  }}
+                  className="text-left py-1.5 font-bold text-[#159847] flex items-center gap-1.5"
+                >
+                  <ClipboardCheck className="w-4 h-4" />
+                  <span>ARTA Satisfaction Survey (CSM)</span>
                 </button>
               )}
             </div>
