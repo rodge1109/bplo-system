@@ -1059,7 +1059,17 @@ INSTRUCTIONS FOR APPLICANT:
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 space-y-6 font-['Poppins',sans-serif] text-slate-800">
       
-      {!selectedApp ? (
+      {showSurveyAnalyticsModal ? (
+        <ArtaSurveyAnalyticsModal
+          isOpen={true}
+          onClose={() => {
+            setShowSurveyAnalyticsModal(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          activeTenant={activeTenant}
+          onOpenPublicSurvey={onOpenSurvey}
+        />
+      ) : !selectedApp ? (
         <>
           {/* Top Banner & ARTA Compliance Badge */}
       <div className="bg-gradient-to-r from-[#0F7535] via-[#159847] to-[#106B32] text-white rounded-3xl p-6 sm:p-7 shadow-lg border border-emerald-400/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative overflow-hidden">
@@ -1092,7 +1102,10 @@ INSTRUCTIONS FOR APPLICANT:
 
           <button
             type="button"
-            onClick={() => setShowSurveyAnalyticsModal(true)}
+            onClick={() => {
+              setShowSurveyAnalyticsModal(true);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/30 flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
             title="View ARTA Client Satisfaction Measurement (CSM) Survey Analytics & Export CSV"
           >
@@ -2621,14 +2634,6 @@ INSTRUCTIONS FOR APPLICANT:
         onClose={() => setShowKnowledgeBaseModal(false)}
         activeTenant={activeTenant}
         currentUser={currentUser}
-      />
-
-      {/* ARTA CSM Satisfaction Survey Analytics Modal */}
-      <ArtaSurveyAnalyticsModal
-        isOpen={showSurveyAnalyticsModal}
-        onClose={() => setShowSurveyAnalyticsModal(false)}
-        activeTenant={activeTenant}
-        onOpenPublicSurvey={onOpenSurvey}
       />
 
     </div>
